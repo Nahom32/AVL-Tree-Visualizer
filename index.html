@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AVL Tree Visualizer</title>
+  <meta name="description" content="Interactive AVL tree visualizer: watch insertions, deletions, height updates, balance factors and LL / RR / LR / RL rotations step by step." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cline x1='16' y1='9' x2='8' y2='23' stroke='%23334' stroke-width='2.5'/%3E%3Cline x1='16' y1='9' x2='24' y2='23' stroke='%23334' stroke-width='2.5'/%3E%3Ccircle cx='16' cy='9' r='6' fill='%23f2b134'/%3E%3Ccircle cx='8' cy='23' r='6' fill='%235b8def'/%3E%3Ccircle cx='24' cy='23' r='6' fill='%2341b883'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">
+        <svg viewBox="0 0 32 32"><line x1="16" y1="9" x2="8" y2="23"/><line x1="16" y1="9" x2="24" y2="23"/><circle cx="16" cy="9" r="6" class="c1"/><circle cx="8" cy="23" r="6" class="c2"/><circle cx="24" cy="23" r="6" class="c3"/></svg>
+      </span>
+      <div>
+        <h1>AVL Tree Visualizer</h1>
+        <p class="tag">Watch every comparison, height update, and rotation, one step at a time.</p>
+      </div>
+    </div>
+    <button class="ghost icon-btn" id="themeBtn" title="Toggle dark mode" aria-label="Toggle dark mode">◐</button>
+  </header>
+
+  <section class="controls" aria-label="Tree operations">
+    <form id="opForm" class="op-row" autocomplete="off">
+      <input id="valueInput" inputmode="numeric" placeholder="e.g. 42  or  10, 20, 30" aria-label="Value(s)" />
+      <button type="submit" class="primary" data-op="insert">Insert</button>
+      <button type="button" data-op="delete">Delete</button>
+      <button type="button" data-op="search">Search</button>
+      <span class="sep"></span>
+      <button type="button" id="randomBtn" title="Insert a random value">+ Random</button>
+      <select id="travSelect" aria-label="Traversal">
+        <option value="inorder">In-order</option>
+        <option value="preorder">Pre-order</option>
+        <option value="postorder">Post-order</option>
+        <option value="levelorder">Level-order</option>
+      </select>
+      <button type="button" id="travBtn">Traverse</button>
+      <span class="sep"></span>
+      <button type="button" id="clearBtn" class="danger">Clear</button>
+    </form>
+    <div class="demo-row">
+      <span class="label">Demos</span>
+      <button class="chip" data-demo="LL">LL · 30 20 10</button>
+      <button class="chip" data-demo="RR">RR · 10 20 30</button>
+      <button class="chip" data-demo="LR">LR · 30 10 20</button>
+      <button class="chip" data-demo="RL">RL · 10 30 20</button>
+      <button class="chip" data-demo="asc">Ascending 1 – 15</button>
+      <button class="chip" data-demo="del">Deletion with rotation</button>
+    </div>
+    <p id="inputError" class="error" role="alert"></p>
+  </section>
+
+  <main class="layout">
+    <section class="stage-wrap">
+      <div class="stage">
+        <div class="stage-top">
+          <div id="caseBadge" class="case-badge" hidden></div>
+          <div class="toggles">
+            <label><input type="checkbox" id="showH" checked /> heights</label>
+            <label><input type="checkbox" id="showBF" checked /> balance factors</label>
+          </div>
+        </div>
+        <svg id="tree" role="img" aria-label="AVL tree diagram"></svg>
+        <ul class="legend" aria-label="Legend">
+          <li><i class="sw path"></i>path</li>
+          <li><i class="sw current"></i>current</li>
+          <li><i class="sw new"></i>new / balanced</li>
+          <li><i class="sw imbalanced"></i>unbalanced</li>
+          <li><i class="sw pivot"></i>pivot</li>
+          <li><i class="sw moved"></i>moved subtree</li>
+        </ul>
+      </div>
+
+      <div class="player" aria-label="Playback">
+        <button class="icon-btn" id="firstBtn" title="Jump to start (Home)" aria-label="Jump to start">⏮</button>
+        <button class="icon-btn" id="prevBtn" title="Step back (←)" aria-label="Step back">◀</button>
+        <button class="icon-btn play" id="playBtn" title="Play / pause (Space)" aria-label="Play">▶</button>
+        <button class="icon-btn" id="nextBtn" title="Step forward (→)" aria-label="Step forward">▶︎▏</button>
+        <button class="icon-btn" id="lastBtn" title="Jump to end (End)" aria-label="Jump to end">⏭</button>
+        <input type="range" id="scrub" min="0" max="0" value="0" aria-label="Timeline" />
+        <span id="stepLabel" class="step-label">0 / 0</span>
+        <label class="speed">speed
+          <select id="speedSelect">
+            <option value="0.5">0.5×</option>
+            <option value="1" selected>1×</option>
+            <option value="2">2×</option>
+            <option value="4">4×</option>
+          </select>
+        </label>
+      </div>
+    </section>
+
+    <aside class="side">
+      <div class="card explain">
+        <h2>What’s happening</h2>
+        <p id="message" aria-live="polite">Empty tree. Insert a value to begin.</p>
+        <div id="output" class="output" hidden></div>
+        <dl class="stats">
+          <div><dt>nodes</dt><dd id="statNodes">0</dd></div>
+          <div><dt>height</dt><dd id="statHeight">0</dd></div>
+          <div><dt>rotations</dt><dd id="statRot">0</dd></div>
+        </dl>
+      </div>
+
+      <div class="card">
+        <h2 id="codeTitle">Pseudocode</h2>
+        <pre id="code" class="code"><span class="muted">Run an operation to see its algorithm.</span></pre>
+      </div>
+
+      <div class="card">
+        <h2>History</h2>
+        <ol id="history" class="history"><li class="muted">No operations yet.</li></ol>
+      </div>
+    </aside>
+  </main>
+
+  <section class="learn">
+    <h2>The four rotation cases</h2>
+    <p class="lede">After an insert or delete, walk up from the change. The first node whose balance factor
+      (height of left − height of right) leaves <b>[−1, +1]</b> is rebalanced. Which rotation to use depends on
+      which side is heavy, and which side its child leans to.</p>
+    <div class="cases" id="cases"></div>
+  </section>
+
+  <footer class="foot">
+    <span><kbd>Space</kbd> play/pause</span>
+    <span><kbd>←</kbd><kbd>→</kbd> step</span>
+    <span><kbd>Enter</kbd> insert</span>
+    <span>An AVL tree keeps every node’s subtrees within 1 level of height of each other, so search, insert and delete stay O(log n).</span>
+  </footer>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
